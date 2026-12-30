@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Required for YouTube IFrame API embeds on HTTPS (prevents Error 153) -->
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Video Switcher — Big Cook, Little Cook &amp; In The Jungle</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & RESET (Zero external CSS dependencies)
+       ========================================================================= */
+    :root {
+      --bg-dark: #0f172a;
+      --bg-panel: #1e293b;
+      --bg-panel-hover: #273549;
+      --text-primary: #f8fafc;
+      --text-muted: #94a3b8;
+      --blue: #2563eb;
+      --blue-glow: rgba(37, 99, 235, 0.45);
+      --blue-bright: #3b82f6;
+      --yellow: #eab308;
+      --yellow-glow: rgba(234, 179, 8, 0.45);
+      --yellow-bright: #facc15;
+      --green: #22c55e;
+      --red: #ef4444;
+      --radius-lg: 28px;
+      --radius-md: 16px;
+      --radius-sm: 10px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      outline: none;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #ffffff;
+      outline-offset: 3px;
+    }
+
+    /* =========================================================================
+       1. STARTUP OVERLAY ("START SESSION")
+       ========================================================================= */
+    #startup-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at top, #1e293b 0%, var(--bg-dark) 70%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    .startup-card {
+      max-width: 720px;
+      width: 100%;
+      background: rgba(30, 41, 59, 0.85);
+      border: 2px solid rgba(148, 163, 184, 0.2);
+      border-radius: var(--radius-lg);
+      padding: 2.5rem 2rem;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .startup-title {
+      font-size: clamp(1.8rem, 4vw, 2.75rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .startup-desc {
+      font-size: clamp(1.05rem, 2vw, 1.25rem);
+      color: var(--text-muted);
+      line-height: 1.5;
+      max-width: 560px;
+    }
+
+    .btn-primary-large {
+      width: 100%;
+      max-width: 520px;
+      padding: 1.35rem 2rem;
+      font-size: clamp(1.15rem, 2.4vw, 1.45rem);
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      border-radius: var(--radius-md);
+      box-shadow: 0 10px 30px rgba(37, 99, 235, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-primary-large:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+      box-shadow: 0 14px 36px rgba(37, 99, 235, 0.6);
+    }
+
+    .btn-primary-large:active {
+      transform: scale(0.98);
+    }
+
+    .btn-secondary {
+      padding: 0.85rem 1.6rem;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      background: rgba(148, 163, 184, 0.15);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: var(--radius-sm);
+      transition: background 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(148, 163, 184, 0.25);
+    }
+
+    .hw-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.65rem 1.2rem;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .hw-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #64748b;
+      flex-shrink: 0;
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .hw-dot.connected {
+      background: var(--green);
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.8);
+    }
+
+    .hw-note {
+      font-size: 0.88rem;
+      color: #94a3b8;
+    }
+
+    /* =========================================================================
+       2. CHOICE SCREEN (MASSIVE HIGH-CONTRAST 2-CARD LAYOUT)
+       ========================================================================= */
+    #choice-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: var(--bg-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(1rem, 3vw, 2.5rem);
+    }
+
+    .choice-grid {
+      width: 100%;
+      height: 100%;
+      max-width: 1680px;
+      max-height: 88vh;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: clamp(1.25rem, 3vw, 2.75rem);
+    }
+
+    @media (max-width: 768px) {
+      .choice-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+        max-height: 92vh;
+      }
+    }
+
+    .choice-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--bg-panel);
+      border-radius: var(--radius-lg);
+      padding: clamp(1rem, 2.2vw, 2rem);
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+      overflow: hidden;
+      text-align: center;
+    }
+
+    .choice-card.blue {
+      border: 8px solid var(--blue);
+      box-shadow: 0 0 40px var(--blue-glow), inset 0 0 24px rgba(37, 99, 235, 0.15);
+    }
+
+    .choice-card.yellow {
+      border: 8px solid var(--yellow);
+      box-shadow: 0 0 40px var(--yellow-glow), inset 0 0 24px rgba(234, 179, 8, 0.15);
+    }
+
+    .choice-card:hover {
+      transform: scale(1.015);
+      background: var(--bg-panel-hover);
+    }
+
+    /* Bright 250ms activation pulse */
+    .choice-card.activated.blue {
+      transform: scale(1.03);
+      background: var(--blue);
+      box-shadow: 0 0 90px rgba(59, 130, 246, 0.95);
+    }
+
+    .choice-card.activated.yellow {
+      transform: scale(1.03);
+      background: var(--yellow);
+      box-shadow: 0 0 90px rgba(250, 204, 21, 0.95);
+    }
+
+    .choice-card.activated.yellow .choice-title {
+      color: #0f172a;
+    }
+
+    .choice-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+
+    .switch-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.4rem 0.95rem;
+      border-radius: 999px;
+      font-size: clamp(0.85rem, 1.4vw, 1.05rem);
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .blue .switch-badge {
+      background: var(--blue);
+      color: #ffffff;
+    }
+
+    .yellow .switch-badge {
+      background: var(--yellow);
+      color: #0f172a;
+    }
+
+    .resume-badge {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: rgba(15, 23, 42, 0.65);
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+    }
+
+    .thumb-wrap {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: #020617;
+    }
+
+    .thumb-inner {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .thumb-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .thumb-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+    }
+
+    .choice-title {
+      margin-top: clamp(0.75rem, 2vw, 1.4rem);
+      font-size: clamp(1.6rem, 3.6vw, 3.1rem);
+      font-weight: 900;
+      line-height: 1.12;
+      color: #ffffff;
+      letter-spacing: -0.015em;
+    }
+
+    /* =========================================================================
+       3. FULLSCREEN VIDEO PLAYER SCREEN
+       ========================================================================= */
+    #player-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      width: 100vw;
+      height: 100vh;
+      background: #000000;
+    }
+
+    #yt-player-container {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Prevent YouTube iframe from ever stealing keyboard focus or stray clicks */
+    #yt-player-container iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      pointer-events: none !important;
+    }
+
+    /* Fullscreen transparent protective shield over the iframe */
+    #player-shield {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      background: transparent;
+      cursor: default;
+    }
+
+    /* Friendly YouTube Error Overlay */
+    #player-error-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 45;
+      background: rgba(15, 23, 42, 0.96);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .error-box {
+      max-width: 600px;
+      width: 100%;
+      background: var(--bg-panel);
+      border: 2px solid var(--red);
+      border-radius: var(--radius-lg);
+      padding: 2rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+      align-items: center;
+    }
+
+    .error-box h2 {
+      font-size: 1.6rem;
+      color: #fca5a5;
+    }
+
+    .error-box p {
+      font-size: 1.05rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* =========================================================================
+       DISCREET STAFF CONTROLS PILL (TOP-RIGHT)
+       ========================================================================= */
+    #staff-pill {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.45rem 0.65rem;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      backdrop-filter: blur(8px);
+      opacity: 0.22;
+      transition: opacity 0.25s ease;
+    }
+
+    #staff-pill.visible,
+    #staff-pill:hover,
+    #staff-pill:focus-within {
+      opacity: 1;
+    }
+
+    .pill-btn {
+      padding: 0.45rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #f8fafc;
+      background: rgba(51, 65, 85, 0.85);
+      transition: background 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      background: #475569;
+    }
+
+    /* =========================================================================
+       STAFF SETTINGS DRAWER
+       ========================================================================= */
+    #settings-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    #settings-drawer {
+      width: 100%;
+      max-width: 520px;
+      height: 100%;
+      background: var(--bg-panel);
+      border-left: 1px solid rgba(148, 163, 184, 0.2);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: -15px 0 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .drawer-header {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .drawer-header h2 {
+      font-size: 1.3rem;
+      font-weight: 800;
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.4rem;
+    }
+
+    .settings-section {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .settings-section h3 {
+      font-size: 0.95rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #cbd5e1;
+    }
+
+    .form-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .form-row label {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .form-row input[type="text"],
+    .form-row select {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.95rem;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.92rem;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--blue);
+    }
+
+    .tester-box {
+      background: #020617;
+      border-radius: 10px;
+      padding: 0.75rem 0.9rem;
+      font-size: 0.88rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .tester-live {
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    .map-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+    }
+
+    .btn-map {
+      padding: 0.65rem 0.8rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #ffffff;
+      background: #334155;
+      border: 2px solid transparent;
+      transition: all 0.15s ease;
+    }
+
+    .btn-map.blue-border { border-color: var(--blue); }
+    .btn-map.yellow-border { border-color: var(--yellow); }
+
+    .btn-map.learning {
+      background: var(--green);
+      color: #020617;
+      animation: pulseLearn 0.9s infinite;
+    }
+
+    @keyframes pulseLearn {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    .drawer-footer {
+      padding: 1rem 1.5rem;
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+      background: rgba(15, 23, 42, 0.6);
+    }
+
+    .btn-save {
+      grid-column: 1 / -1;
+      padding: 0.85rem;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 800;
+      color: #ffffff;
+      background: var(--blue);
+    }
+
+    .btn-save:hover { background: var(--blue-bright); }
+
+    .btn-danger {
+      padding: 0.65rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.3); }
+
+    /* Non-intrusive toast notification */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 120;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      padding: 0.7rem 1.25rem;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================================
+       1. STARTUP OVERLAY ("START SESSION")
+       ========================================================================= -->
+  <section id="startup-screen" aria-label="Start Session">
+    <div class="startup-card">
+      <h1 class="startup-title">Video Switcher</h1>
+      <p class="startup-desc">
+        Click once below to unlock TV audio for your USB arcade buttons and launch fullscreen.
+      </p>
+
+      <button id="btn-start-fullscreen" class="btn-primary-large">
+        Start Session (Unlock Sound &amp; Fullscreen)
+      </button>
+
+      <button id="btn-start-windowed" class="btn-secondary">
+        Start Windowed
+      </button>
+
+      <div class="hw-status-pill" aria-live="polite">
+        <span id="startup-hw-dot" class="hw-dot"></span>
+        <span id="startup-hw-text">Waiting for USB Encoder / Gamepad (press any button to wake)...</span>
+      </div>
+      <div class="hw-note">
+        Keyboard keys <strong>1</strong> &amp; <strong>2</strong> (or Left/Right arrows) always work for testing.
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       2. CHOICE SCREEN (TWO MASSIVE SIDE-BY-SIDE CARDS)
+       ========================================================================= -->
+  <main id="choice-screen" class="hidden" aria-label="Video Choices">
+    <div class="choice-grid">
+      <!-- Switch 1: Left / Blue -->
+      <div id="card-0" class="choice-card blue" role="button" tabindex="0" aria-label="Switch 1: Big Cook, Little Cook">
+        <div class="choice-header">
+          <span class="switch-badge">Switch 1</span>
+          <span id="resume-badge-0" class="resume-badge hidden">Resumes</span>
+        </div>
+        <div class="thumb-wrap">
+          <div class="thumb-inner">
+            <img id="thumb-0" class="thumb-img" alt="Big Cook, Little Cook thumbnail" />
+            <div id="fallback-0" class="thumb-fallback hidden" aria-hidden="true">
+              <!-- Inline SVG fallback for Switch 1 -->
+              <svg width="120" height="120" viewBox="0 0 120 120" fill="none">
+                <circle cx="60" cy="60" r="52" fill="#1d4ed8" fill-opacity="0.25" stroke="#3b82f6" stroke-width="5"/>
+                <polygon points="48,38 86,60 48,82" fill="#60a5fa"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+        <h2 id="title-0" class="choice-title">Big Cook, Little Cook</h2>
+      </div>
+
+      <!-- Switch 2: Right / Yellow -->
+      <div id="card-1" class="choice-card yellow" role="button" tabindex="0" aria-label="Switch 2: In The Jungle">
+        <div class="choice-header">
+          <span class="switch-badge">Switch 2</span>
+          <span id="resume-badge-1" class="resume-badge hidden">Resumes</span>
+        </div>
+        <div class="thumb-wrap">
+          <div class="thumb-inner">
+            <img id="thumb-1" class="thumb-img" alt="In The Jungle thumbnail" />
+            <div id="fallback-1" class="thumb-fallback hidden" aria-hidden="true">
+              <!-- Inline SVG fallback for Switch 2 -->
+              <svg width="120" height="120" viewBox="0 0 120 120" fill="none">
+                <circle cx="60" cy="60" r="52" fill="#ca8a04" fill-opacity="0.25" stroke="#facc15" stroke-width="5"/>
+                <polygon points="48,38 86,60 48,82" fill="#fde047"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+        <h2 id="title-1" class="choice-title">In The Jungle</h2>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       3. FULLSCREEN VIDEO PLAYER SCREEN
+       ========================================================================= -->
+  <section id="player-screen" class="hidden" aria-label="Video Player">
+    <div id="yt-player-container"></div>
+    <!-- Full-screen transparent shield so YouTube never steals keyboard focus -->
+    <div id="player-shield" aria-hidden="true"></div>
+
+    <!-- Friendly Error Overlay -->
+    <div id="player-error-overlay" class="hidden" role="alert">
+      <div class="error-box">
+        <h2 id="error-title">Video Could Not Play</h2>
+        <p id="error-message">YouTube reported an error while loading this video.</p>
+        <button id="btn-error-return" class="btn-primary-large" style="max-width: 320px; padding: 1rem;">
+          Return to Choices
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       DISCREET STAFF CONTROLS PILL (TOP-RIGHT)
+       ========================================================================= -->
+  <div id="staff-pill" class="hidden">
+    <button id="btn-pill-choices" class="pill-btn" title="Return to Choices (Esc)">Choices (Esc)</button>
+    <button id="btn-pill-settings" class="pill-btn" title="Open Staff Settings (S)">Staff Settings (S)</button>
+  </div>
+
+  <!-- =========================================================================
+       STAFF SETTINGS DRAWER
+       ========================================================================= -->
+  <div id="settings-backdrop" class="hidden" role="dialog" aria-modal="true" aria-label="Staff Settings">
+    <div id="settings-drawer">
+      <div class="drawer-header">
+        <h2>Staff Settings</h2>
+        <button id="btn-close-settings" class="pill-btn">Close</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- USB Switch Tester & Calibration -->
+        <div class="settings-section">
+          <h3>USB Arcade Encoder &amp; Calibration</h3>
+          <div class="tester-box">
+            <div>Device: <strong id="tester-device-name">No USB encoder detected</strong></div>
+            <div>Live Input: <span id="tester-live-btn" class="tester-live">None pressed</span></div>
+          </div>
+          <div class="map-btn-row">
+            <button id="btn-map-0" class="btn-map blue-border">
+              Map Switch 1 (Btn <span id="map-idx-0">0</span>)
+            </button>
+            <button id="btn-map-1" class="btn-map yellow-border">
+              Map Switch 2 (Btn <span id="map-idx-1">1</span>)
+            </button>
+          </div>
+        </div>
+
+        <!-- Timing & Behaviour -->
+        <div class="settings-section">
+          <h3>Switch Behaviour &amp; Cooldown</h3>
+          <div class="form-row">
+            <label for="input-cooldown">
+              Anti-Spam Cooldown: <strong id="cooldown-val">2.5s</strong>
+            </label>
+            <input id="input-cooldown" type="range" min="0.5" max="8.0" step="0.5" value="2.5" />
+          </div>
+
+          <div class="form-row">
+            <label for="select-same-btn">When pressing the ALREADY playing switch:</label>
+            <select id="select-same-btn">
+              <option value="ignore">Keep playing (ignore)</option>
+              <option value="choices">Return to choice screen</option>
+              <option value="restart">Restart from beginning</option>
+            </select>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="input-chime" type="checkbox" checked />
+            <span>Play gentle confirmation chime on switch press</span>
+          </label>
+        </div>
+
+        <!-- Choice 1 Config -->
+        <div class="settings-section">
+          <h3 style="color: #60a5fa;">Switch 1 (Left — Blue)</h3>
+          <div class="form-row">
+            <label for="input-title-0">Title</label>
+            <input id="input-title-0" type="text" />
+          </div>
+          <div class="form-row">
+            <label for="input-url-0">YouTube URL or 11-char Video ID</label>
+            <input id="input-url-0" type="text" placeholder="https://www.youtube.com/watch?v=..." />
+          </div>
+          <label class="checkbox-row">
+            <input id="input-resume-0" type="checkbox" />
+            <span>Resume where left off</span>
+          </label>
+        </div>
+
+        <!-- Choice 2 Config -->
+        <div class="settings-section">
+          <h3 style="color: #facc15;">Switch 2 (Right — Yellow)</h3>
+          <div class="form-row">
+            <label for="input-title-1">Title</label>
+            <input id="input-title-1" type="text" />
+          </div>
+          <div class="form-row">
+            <label for="input-url-1">YouTube URL or 11-char Video ID</label>
+            <input id="input-url-1" type="text" placeholder="https://www.youtube.com/watch?v=..." />
+          </div>
+          <label class="checkbox-row">
+            <input id="input-resume-1" type="checkbox" />
+            <span>Resume where left off</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="drawer-footer">
+        <button id="btn-save-settings" class="btn-save">Save &amp; Apply</button>
+        <button id="btn-drawer-choices" class="btn-secondary">Return to Choices</button>
+        <button id="btn-drawer-fullscreen" class="btn-secondary">Toggle Fullscreen</button>
+        <button id="btn-reset-defaults" class="btn-danger" style="grid-column: 1 / -1;">
+          Reset to Defaults
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast message -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =======================================================================
+         DEFAULT CONFIGURATION & STATE
+         ======================================================================= */
+      const STORAGE_KEY = 'yt_assistive_switcher_v1';
+
+      const DEFAULT_CONFIG = {
+        cooldownSec: 2.5,
+        sameButtonBehaviour: 'ignore', // 'ignore' | 'choices' | 'restart'
+        chimeEnabled: true,
+        choices: [
+          {
+            title: 'Big Cook, Little Cook',
+            videoId: 'ayEzSWeJhok',
+            gamepadBtn: 0,
+            resume: true
+          },
+          {
+            title: 'In The Jungle',
+            videoId: 'QvsQ9hYKq7c',
+            gamepadBtn: 1,
+            resume: false
+          }
+        ]
+      };
+
+      let config = loadConfig();
+      let sessionStarted = false;
+      let currentView = 'startup'; // 'startup' | 'choices' | 'player'
+      let activeChoiceIndex = null; // 0 or 1 when playing
+      let savedTimestamps = [0, 0];
+      let lastTriggerTime = 0;
+      let settingsOpen = false;
+      let learningSwitchIndex = null; // null, 0, or 1
+      let pillHideTimer = null;
+
+      // YouTube Player state
+      let ytApiReady = false;
+      let ytPlayer = null;
+      let ytPlayerReady = false;
+      let pendingPlayIndex = null;
+
+      // Web Audio API context (unlocked on Start Session click)
+      let audioCtx = null;
+
+      // Gamepad edge-trigger state map: { [gamepadIndex]: boolean[] }
+      const prevGamepadButtons = {};
+
+      /* =======================================================================
+         DOM REFERENCES
+         ======================================================================= */
+      const startupScreen = document.getElementById('startup-screen');
+      const choiceScreen = document.getElementById('choice-screen');
+      const playerScreen = document.getElementById('player-screen');
+      const playerShield = document.getElementById('player-shield');
+      const playerErrorOverlay = document.getElementById('player-error-overlay');
+      const errorTitleEl = document.getElementById('error-title');
+      const errorMsgEl = document.getElementById('error-message');
+      const staffPill = document.getElementById('staff-pill');
+      const settingsBackdrop = document.getElementById('settings-backdrop');
+      const toastEl = document.getElementById('toast');
+
+      const startupHwDot = document.getElementById('startup-hw-dot');
+      const startupHwText = document.getElementById('startup-hw-text');
+      const testerDeviceName = document.getElementById('tester-device-name');
+      const testerLiveBtn = document.getElementById('tester-live-btn');
+
+      /* =======================================================================
+         STORAGE & YOUTUBE ID PARSING
+         ======================================================================= */
+      function loadConfig() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(DEFAULT_CONFIG);
+          const parsed = JSON.parse(raw);
+          return {
+            cooldownSec: typeof parsed.cooldownSec === 'number' ? parsed.cooldownSec : DEFAULT_CONFIG.cooldownSec,
+            sameButtonBehaviour: parsed.sameButtonBehaviour || DEFAULT_CONFIG.sameButtonBehaviour,
+            chimeEnabled: typeof parsed.chimeEnabled === 'boolean' ? parsed.chimeEnabled : true,
+            choices: [0, 1].map((i) => ({
+              title: parsed.choices?.[i]?.title || DEFAULT_CONFIG.choices[i].title,
+              videoId: parsed.choices?.[i]?.videoId || DEFAULT_CONFIG.choices[i].videoId,
+              gamepadBtn: typeof parsed.choices?.[i]?.gamepadBtn === 'number'
+                ? parsed.choices[i].gamepadBtn
+                : DEFAULT_CONFIG.choices[i].gamepadBtn,
+              resume: typeof parsed.choices?.[i]?.resume === 'boolean'
+                ? parsed.choices[i].resume
+                : DEFAULT_CONFIG.choices[i].resume
+            }))
+          };
+        } catch (err) {
+          console.warn('Could not load saved config, using defaults:', err);
+          return structuredClone(DEFAULT_CONFIG);
+        }
+      }
+
+      function saveConfig() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+        } catch (err) {
+          console.warn('Could not save config to localStorage:', err);
+        }
+      }
+
+      function extractYouTubeId(input) {
+        if (!input) return '';
+        const trimmed = input.trim();
+        // Direct 11-character ID
+        if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+        // Standard watch?v=, youtu.be/, shorts/, embed/
+        const patterns = [
+          /[?&]v=([a-zA-Z0-9_-]{11})/,
+          /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+          /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
+          /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/
+        ];
+        for (const regex of patterns) {
+          const match = trimmed.match(regex);
+          if (match && match[1]) return match[1];
+        }
+        return trimmed;
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2600);
+      }
+
+      /* =======================================================================
+         WEB AUDIO API GENTLE CONFIRMATION CHIME
+         ======================================================================= */
+      function initAudio() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (err) {
+          console.warn('Web Audio init skipped:', err);
+        }
+      }
+
+      function playChime(choiceIndex) {
+        if (!config.chimeEnabled) return;
+        try {
+          initAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          // Distinct, gentle warm tones for Switch 1 vs Switch 2
+          const baseFreq = choiceIndex === 0 ? 523.25 : 659.25; // C5 vs E5
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.14);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.18, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } catch (err) {
+          // Non-fatal
+        }
+      }
+
+      /* =======================================================================
+         UI RENDERING (CHOICE CARDS)
+         ======================================================================= */
+      function renderChoiceCards() {
+        [0, 1].forEach((i) => {
+          const choice = config.choices[i];
+          const titleEl = document.getElementById(`title-${i}`);
+          const thumbEl = document.getElementById(`thumb-${i}`);
+          const fallbackEl = document.getElementById(`fallback-${i}`);
+          const resumeBadge = document.getElementById(`resume-badge-${i}`);
+          const cardEl = document.getElementById(`card-${i}`);
+
+          titleEl.textContent = choice.title;
+          cardEl.setAttribute('aria-label', `Switch ${i + 1}: ${choice.title}`);
+
+          // Show resume badge if enabled and we have a saved timestamp > 5s
+          if (choice.resume && savedTimestamps[i] > 5) {
+            const mins = Math.floor(savedTimestamps[i] / 60);
+            const secs = Math.floor(savedTimestamps[i] % 60).toString().padStart(2, '0');
+            resumeBadge.textContent = `Resumes at ${mins}:${secs}`;
+            resumeBadge.classList.remove('hidden');
+          } else {
+            resumeBadge.classList.add('hidden');
+          }
+
+          // Load YouTube thumbnail with clean inline SVG fallback
+          thumbEl.classList.remove('hidden');
+          fallbackEl.classList.add('hidden');
+          thumbEl.onerror = () => {
+            thumbEl.classList.add('hidden');
+            fallbackEl.classList.remove('hidden');
+          };
+          thumbEl.src = `https://i.ytimg.com/vi/${encodeURIComponent(choice.videoId)}/hqdefault.jpg`;
+        });
+      }
+
+      /* =======================================================================
+         YOUTUBE IFRAME PLAYER API
+         ======================================================================= */
+      function loadYouTubeAPI() {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      }
+
+      window.onYouTubeIframeAPIReady = function () {
+        ytApiReady = true;
+        createYTPlayer();
+      };
+
+      function createYTPlayer() {
+        if (!ytApiReady || ytPlayer) return;
+
+        const playerVars = {
+          autoplay: 1,
+          controls: 0,
+          rel: 0,
+          modestbranding: 1,
+          iv_load_policy: 3,
+          disablekb: 1,
+          fs: 0,
+          playsinline: 1
+        };
+
+        // Pass origin only when served over http/https (e.g. GitHub Pages)
+        if (window.location.protocol.startsWith('http')) {
+          playerVars.origin = window.location.origin;
+        }
+
+        ytPlayer = new YT.Player('yt-player-container', {
+          width: '100%',
+          height: '100%',
+          videoId: config.choices[0].videoId,
+          playerVars: playerVars,
+          events: {
+            onReady: function (event) {
+              ytPlayerReady = true;
+              // Explicitly enforce referrerpolicy on the generated iframe
+              try {
+                const iframe = event.target.getIframe();
+                if (iframe) {
+                  iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+                }
+              } catch (e) {}
+
+              // Pause initial preload unless a video is already queued
+              if (pendingPlayIndex !== null) {
+                const idx = pendingPlayIndex;
+                pendingPlayIndex = null;
+                startPlayback(idx);
+              } else {
+                event.target.stopVideo();
+              }
+            },
+            onStateChange: function (event) {
+              // Automatically return to Choice Screen when video finishes
+              if (event.data === YT.PlayerState.ENDED) {
+                if (activeChoiceIndex !== null) {
+                  savedTimestamps[activeChoiceIndex] = 0;
+                }
+                showChoiceScreen(false);
+              }
+            },
+            onError: function (event) {
+              handleYouTubeError(event.data);
+            }
+          }
+        });
+      }
+
+      function handleYouTubeError(code) {
+        let title = `YouTube Error (${code})`;
+        let msg = 'This video could not be played right now.';
+
+        if (code === 153) {
+          title = 'YouTube Error 153 — Embed Referrer Required';
+          msg = 'YouTube blocks embedded playback when opened directly as a local file (file://). Please deploy this index.html file to GitHub Pages (https://) to fix this automatically.';
+        } else if (code === 101 || code === 150) {
+          title = 'Video Embedding Disabled by Uploader';
+          msg = 'The owner of this YouTube video has disabled playback on external websites. Open Staff Settings (S) to paste a different YouTube link for this switch.';
+        } else if (code === 100) {
+          title = 'Video Not Found';
+          msg = 'This YouTube video ID could not be found or is private. Check the link in Staff Settings (S).';
+        } else if (code === 2) {
+          title = 'Invalid YouTube Video ID';
+          msg = 'The saved YouTube link or ID is invalid. Open Staff Settings (S) to update it.';
+        }
+
+        errorTitleEl.textContent = title;
+        errorMsgEl.textContent = msg;
+        playerErrorOverlay.classList.remove('hidden');
+      }
+
+      /* =======================================================================
+         VIEW NAVIGATION & PLAYBACK CONTROL
+         ======================================================================= */
+      function startSession(goFullscreen) {
+        initAudio();
+        sessionStarted = true;
+        startupScreen.classList.add('hidden');
+        staffPill.classList.remove('hidden');
+        showChoiceScreen(false);
+        bumpStaffPill();
+
+        if (goFullscreen) {
+          requestFullscreenSafe();
+        }
+      }
+
+      function requestFullscreenSafe() {
+        const el = document.documentElement;
+        if (!document.fullscreenElement && el.requestFullscreen) {
+          el.requestFullscreen().catch(() => {});
+        }
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          requestFullscreenSafe();
+        } else if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+
+      function saveOutgoingTimestamp() {
+        if (activeChoiceIndex === null || !ytPlayer || !ytPlayerReady) return;
+        const choice = config.choices[activeChoiceIndex];
+        if (choice.resume && typeof ytPlayer.getCurrentTime === 'function') {
+          const t = ytPlayer.getCurrentTime();
+          if (t && !isNaN(t) && t > 2) {
+            savedTimestamps[activeChoiceIndex] = Math.floor(t);
+          }
+        }
+      }
+
+      function showChoiceScreen(saveTime = true) {
+        if (saveTime) saveOutgoingTimestamp();
+        if (ytPlayer && ytPlayerReady && typeof ytPlayer.pauseVideo === 'function') {
+          try { ytPlayer.pauseVideo(); } catch (e) {}
+        }
+        activeChoiceIndex = null;
+        currentView = 'choices';
+        playerErrorOverlay.classList.add('hidden');
+        playerScreen.classList.add('hidden');
+        choiceScreen.classList.remove('hidden');
+        renderChoiceCards();
+      }
+
+      function startPlayback(choiceIndex, forceRestart = false) {
+        const choice = config.choices[choiceIndex];
+        activeChoiceIndex = choiceIndex;
+        currentView = 'player';
+        choiceScreen.classList.add('hidden');
+        playerErrorOverlay.classList.add('hidden');
+        playerScreen.classList.remove('hidden');
+
+        if (!ytPlayerReady || !ytPlayer) {
+          pendingPlayIndex = choiceIndex;
+          return;
+        }
+
+        const startSeconds = (!forceRestart && choice.resume) ? (savedTimestamps[choiceIndex] || 0) : 0;
+
+        try {
+          ytPlayer.loadVideoById({
+            videoId: choice.videoId,
+            startSeconds: startSeconds
+          });
+          ytPlayer.playVideo();
+        } catch (err) {
+          handleYouTubeError('load');
+        }
+      }
+
+      function triggerSwitch(choiceIndex) {
+        if (!sessionStarted || settingsOpen) return;
+
+        // Enforce anti-spam cooldown
+        const now = performance.now();
+        if (now - lastTriggerTime < config.cooldownSec * 1000) {
+          return;
+        }
+        lastTriggerTime = now;
+
+        // If already playing this exact choice
+        if (currentView === 'player' && activeChoiceIndex === choiceIndex) {
+          if (config.sameButtonBehaviour === 'ignore') {
+            return;
+          } else if (config.sameButtonBehaviour === 'choices') {
+            playChime(choiceIndex);
+            showChoiceScreen(true);
+            return;
+          } else if (config.sameButtonBehaviour === 'restart') {
+            playChime(choiceIndex);
+            savedTimestamps[choiceIndex] = 0;
+            startPlayback(choiceIndex, true);
+            return;
+          }
+        }
+
+        // If currently playing the OTHER video, save its timestamp and switch immediately
+        if (currentView === 'player' && activeChoiceIndex !== choiceIndex) {
+          playChime(choiceIndex);
+          saveOutgoingTimestamp();
+          startPlayback(choiceIndex, false);
+          return;
+        }
+
+        // If on the Choice Screen: flash card for 250ms with chime, then play
+        if (currentView === 'choices') {
+          playChime(choiceIndex);
+          const cardEl = document.getElementById(`card-${choiceIndex}`);
+          cardEl.classList.add('activated');
+          setTimeout(() => {
+            cardEl.classList.remove('activated');
+            startPlayback(choiceIndex, false);
+          }, 250);
+        }
+      }
+
+      /* =======================================================================
+         HARDWARE INPUT ENGINE (ZERO DELAY USB ENCODER + KEYBOARD)
+         ======================================================================= */
+      function updateHardwareStatusUI(gamepads) {
+        const activePads = [];
+        for (let i = 0; i < gamepads.length; i++) {
+          if (gamepads[i]) activePads.push(gamepads[i]);
+        }
+
+        if (activePads.length > 0) {
+          const name = activePads[0].id || 'USB Gamepad / Encoder';
+          startupHwDot.classList.add('connected');
+          startupHwText.textContent = `USB Encoder Connected: ${name}`;
+          testerDeviceName.textContent = name;
+        } else {
+          startupHwDot.classList.remove('connected');
+          startupHwText.textContent = 'Waiting for USB Encoder / Gamepad (press any button to wake)...';
+          testerDeviceName.textContent = 'No USB encoder detected';
+        }
+      }
+
+      window.addEventListener('gamepadconnected', () => {
+        updateHardwareStatusUI(navigator.getGamepads ? navigator.getGamepads() : []);
+      });
+
+      window.addEventListener('gamepaddisconnected', () => {
+        updateHardwareStatusUI(navigator.getGamepads ? navigator.getGamepads() : []);
+      });
+
+      function pollGamepads() {
+        const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+        let anyPressedIndices = [];
+
+        for (let g = 0; g < gamepads.length; g++) {
+          const pad = gamepads[g];
+          if (!pad) continue;
+
+          if (!prevGamepadButtons[g]) {
+            prevGamepadButtons[g] = new Array(pad.buttons.length).fill(false);
+          }
+
+          for (let b = 0; b < pad.buttons.length; b++) {
+            const btn = pad.buttons[b];
+            const isPressed = Boolean(btn.pressed || btn.value > 0.5);
+            const wasPressed = Boolean(prevGamepadButtons[g][b]);
+
+            if (isPressed) {
+              anyPressedIndices.push(b);
+            }
+
+            // Strictly EDGE-TRIGGERED (released -> pressed)
+            if (isPressed && !wasPressed) {
+              updateHardwareStatusUI(gamepads);
+
+              // If Staff Settings is currently learning a button mapping
+              if (settingsOpen && learningSwitchIndex !== null) {
+                config.choices[learningSwitchIndex].gamepadBtn = b;
+                document.getElementById(`map-idx-${learningSwitchIndex}`).textContent = b;
+                stopLearningMode();
+                showToast(`Switch ${learningSwitchIndex + 1} mapped to Button ${b}`);
+              } else if (sessionStarted && !settingsOpen) {
+                if (b === config.choices[0].gamepadBtn) {
+                  triggerSwitch(0);
+                } else if (b === config.choices[1].gamepadBtn) {
+                  triggerSwitch(1);
+                }
+              }
+            }
+
+            prevGamepadButtons[g][b] = isPressed;
+          }
+        }
+
+        // Update live tester indicator inside Staff Settings
+        if (settingsOpen) {
+          testerLiveBtn.textContent = anyPressedIndices.length > 0
+            ? `Button ${anyPressedIndices.join(', ')} pressed`
+            : 'None pressed';
+        }
+
+        requestAnimationFrame(pollGamepads);
+      }
+
+      // Keyboard shortcuts (always active when Staff Settings are closed)
+      window.addEventListener('keydown', (e) => {
+        if (settingsOpen) {
+          if (e.key === 'Escape') closeSettings();
+          return;
+        }
+        if (!sessionStarted) return;
+
+        // Ignore if typing inside an input
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+
+        if (e.key === '1' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          triggerSwitch(0);
+        } else if (e.key === '2' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          triggerSwitch(1);
+        } else if (e.key === 'Escape' || e.key === '0') {
+          e.preventDefault();
+          showChoiceScreen(true);
+        } else if (e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          openSettings();
+        } else if (e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          toggleFullscreen();
+        }
+      });
+
+      /* =======================================================================
+         STAFF CONTROLS PILL & SETTINGS DRAWER
+         ======================================================================= */
+      function bumpStaffPill() {
+        staffPill.classList.add('visible');
+        clearTimeout(pillHideTimer);
+        pillHideTimer = setTimeout(() => {
+          staffPill.classList.remove('visible');
+        }, 3500);
+      }
+
+      window.addEventListener('mousemove', bumpStaffPill, { passive: true });
+      playerShield.addEventListener('click', bumpStaffPill);
+      playerShield.addEventListener('touchstart', bumpStaffPill, { passive: true });
+
+      function stopLearningMode() {
+        learningSwitchIndex = null;
+        document.getElementById('btn-map-0').classList.remove('learning');
+        document.getElementById('btn-map-1').classList.remove('learning');
+      }
+
+      function openSettings() {
+        settingsOpen = true;
+        stopLearningMode();
+        updateHardwareStatusUI(navigator.getGamepads ? navigator.getGamepads() : []);
+
+        // Populate fields from current config
+        document.getElementById('map-idx-0').textContent = config.choices[0].gamepadBtn;
+        document.getElementById('map-idx-1').textContent = config.choices[1].gamepadBtn;
+
+        document.getElementById('input-cooldown').value = config.cooldownSec;
+        document.getElementById('cooldown-val').textContent = `${config.cooldownSec.toFixed(1)}s`;
+        document.getElementById('select-same-btn').value = config.sameButtonBehaviour;
+        document.getElementById('input-chime').checked = config.chimeEnabled;
+
+        [0, 1].forEach((i) => {
+          document.getElementById(`input-title-${i}`).value = config.choices[i].title;
+          document.getElementById(`input-url-${i}`).value = config.choices[i].videoId;
+          document.getElementById(`input-resume-${i}`).checked = config.choices[i].resume;
+        });
+
+        settingsBackdrop.classList.remove('hidden');
+      }
+
+      function closeSettings() {
+        settingsOpen = false;
+        stopLearningMode();
+        settingsBackdrop.classList.add('hidden');
+      }
+
+      function applySettingsFromDrawer() {
+        config.cooldownSec = parseFloat(document.getElementById('input-cooldown').value) || 2.5;
+        config.sameButtonBehaviour = document.getElementById('select-same-btn').value;
+        config.chimeEnabled = document.getElementById('input-chime').checked;
+
+        [0, 1].forEach((i) => {
+          const newTitle = document.getElementById(`input-title-${i}`).value.trim();
+          const newId = extractYouTubeId(document.getElementById(`input-url-${i}`).value);
+          const newResume = document.getElementById(`input-resume-${i}`).checked;
+
+          if (newId && newId !== config.choices[i].videoId) {
+            savedTimestamps[i] = 0; // Reset saved time if video changed
+          }
+
+          config.choices[i].title = newTitle || DEFAULT_CONFIG.choices[i].title;
+          config.choices[i].videoId = newId || DEFAULT_CONFIG.choices[i].videoId;
+          config.choices[i].resume = newResume;
+        });
+
+        saveConfig();
+        renderChoiceCards();
+        closeSettings();
+        showToast('Settings saved');
+      }
+
+      function resetToDefaults() {
+        config = structuredClone(DEFAULT_CONFIG);
+        savedTimestamps = [0, 0];
+        saveConfig();
+        openSettings(); // Refresh drawer UI
+        renderChoiceCards();
+        showToast('Reset to default videos and settings');
+      }
+
+      /* =======================================================================
+         EVENT LISTENERS & BOOTSTRAP
+         ======================================================================= */
+      document.getElementById('btn-start-fullscreen').addEventListener('click', () => startSession(true));
+      document.getElementById('btn-start-windowed').addEventListener('click', () => startSession(false));
+
+      document.getElementById('card-0').addEventListener('click', () => triggerSwitch(0));
+      document.getElementById('card-1').addEventListener('click', () => triggerSwitch(1));
+
+      document.getElementById('btn-error-return').addEventListener('click', () => showChoiceScreen(false));
+      document.getElementById('btn-pill-choices').addEventListener('click', () => showChoiceScreen(true));
+      document.getElementById('btn-pill-settings').addEventListener('click', openSettings);
+      document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+
+      document.getElementById('input-cooldown').addEventListener('input', (e) => {
+        document.getElementById('cooldown-val').textContent = `${parseFloat(e.target.value).toFixed(1)}s`;
+      });
+
+      document.getElementById('btn-map-0').addEventListener('click', () => {
+        stopLearningMode();
+        learningSwitchIndex = 0;
+        document.getElementById('btn-map-0').classList.add('learning');
+        showToast('Press the physical Blue arcade button now...');
+      });
+
+      document.getElementById('btn-map-1').addEventListener('click', () => {
+        stopLearningMode();
+        learningSwitchIndex = 1;
+        document.getElementById('btn-map-1').classList.add('learning');
+        showToast('Press the physical Yellow arcade button now...');
+      });
+
+      document.getElementById('btn-save-settings').addEventListener('click', applySettingsFromDrawer);
+      document.getElementById('btn-drawer-choices').addEventListener('click', () => {
+        closeSettings();
+        showChoiceScreen(true);
+      });
+      document.getElementById('btn-drawer-fullscreen').addEventListener('click', toggleFullscreen);
+      document.getElementById('btn-reset-defaults').addEventListener('click', resetToDefaults);
+
+      // Close drawer if clicking outside the panel
+      settingsBackdrop.addEventListener('click', (e) => {
+        if (e.target === settingsBackdrop) closeSettings();
+      });
+
+      // Initialize on window load
+      window.addEventListener('load', () => {
+        renderChoiceCards();
+        loadYouTubeAPI();
+        requestAnimationFrame(pollGamepads);
+      });
+    })();
+  </script>
+</body>
+</html>
