@@ -265,25 +265,82 @@
       color: #0b0f19;
     }
 
-    .choice-art-wrap {
+    .choice-header-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: clamp(0.6rem, 1.4vw, 1.1rem);
+    }
+
+    .switch-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      font-size: clamp(0.8rem, 1.3vw, 1rem);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .choice-card.blue .switch-badge {
+      background: rgba(59, 130, 246, 0.22);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.55);
+    }
+
+    .choice-card.yellow .switch-badge {
+      background: rgba(250, 204, 21, 0.2);
+      color: #fef08a;
+      border: 1px solid rgba(250, 204, 21, 0.55);
+    }
+
+    .resume-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.32rem 0.75rem;
+      border-radius: 999px;
+      font-size: clamp(0.76rem, 1.15vw, 0.92rem);
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.85);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .choice-thumb-wrap {
       flex: 1;
       width: 100%;
       min-height: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 0.5rem;
     }
 
-    .choice-svg {
-      width: min(100%, 380px);
-      height: min(100%, 320px);
-      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
+    .choice-thumb-frame {
+      width: 100%;
+      max-height: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #020617;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+      border: 2px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .choice-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
 
     .choice-title {
-      margin-top: clamp(0.75rem, 1.8vw, 1.5rem);
-      font-size: clamp(1.75rem, 3.6vw, 3.2rem);
+      margin-top: clamp(0.75rem, 1.8vw, 1.4rem);
+      font-size: clamp(1.75rem, 3.4vw, 3rem);
       font-weight: 900;
       line-height: 1.12;
       color: #ffffff;
@@ -311,6 +368,7 @@
       width: 100%;
       height: 100%;
       border: 0;
+      pointer-events: none;
     }
 
     /* Transparent shield prevents stray clicks from trapping keyboard focus in YouTube */
@@ -319,6 +377,15 @@
       inset: 0;
       z-index: 35;
       background: transparent;
+      pointer-events: auto;
+    }
+
+    /* When staff clicks "Unlock Native YT", shield lets mouse clicks pass through */
+    #player-screen.native-unlocked #player-shield {
+      pointer-events: none;
+    }
+
+    #player-screen.native-unlocked #yt-player-container iframe {
       pointer-events: auto;
     }
 
@@ -871,9 +938,14 @@
         Start Session
       </button>
 
-      <button id="btn-start-windowed" class="btn-secondary">
-        Start Windowed
-      </button>
+      <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center;">
+        <button id="btn-start-windowed" class="btn-secondary">
+          Start Windowed
+        </button>
+        <button id="btn-start-settings" class="btn-secondary">
+          Staff Settings (S)
+        </button>
+      </div>
 
       <div class="hw-status-pill" aria-live="polite">
         <span id="startup-hw-dot" class="hw-dot"></span>
@@ -886,120 +958,36 @@
   </section>
 
   <!-- =========================================================================
-       2. CHOICE MENU (ZERO-CLUTTER TWO-TILE SCREEN)
+       2. CHOICE MENU (ZERO-CLUTTER TWO-TILE SCREEN WITH YOUTUBE SCREENSHOTS)
        ========================================================================= -->
   <main id="choice-screen" class="hidden" aria-label="Video Choices">
     <div class="choice-grid">
       <!-- Tile 1: Blue — Big Cook, Little Cook -->
       <div id="card-0" class="choice-card blue" role="button" tabindex="0" aria-label="Big Cook, Little Cook">
-        <div class="choice-art-wrap">
-          <!-- Custom Inline SVG: Friendly Tall Chef & Tiny Chef in White Chef Hats -->
-          <svg class="choice-svg" viewBox="0 0 360 280" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <circle cx="180" cy="145" r="122" fill="#1e3a8a" fill-opacity="0.32" />
-            <!-- Tall Chef (Big Cook) -->
-            <g transform="translate(82, 26)">
-              <!-- Chef Hat -->
-              <path d="M32 48 C18 46 14 26 28 20 C32 8 52 4 62 14 C74 6 94 12 96 24 C108 30 104 48 90 48 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
-              <rect x="34" y="46" width="54" height="16" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2.5"/>
-              <!-- Head -->
-              <circle cx="61" cy="86" r="28" fill="#fed7aa" stroke="#7c2d12" stroke-width="3"/>
-              <!-- Eyes & Smile -->
-              <circle cx="51" cy="82" r="3.5" fill="#1e293b"/>
-              <circle cx="71" cy="82" r="3.5" fill="#1e293b"/>
-              <path d="M49 95 Q61 106 73 95" stroke="#7c2d12" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-              <!-- Mustache -->
-              <path d="M47 91 Q54 87 61 91 Q68 87 75 91" stroke="#451a03" stroke-width="4" stroke-linecap="round" fill="none"/>
-              <!-- Chef Coat -->
-              <path d="M24 122 C24 114 38 112 61 112 C84 112 98 114 98 122 L106 210 C106 218 98 222 90 222 L32 222 C24 222 16 218 16 210 Z" fill="#ffffff" stroke="#94a3b8" stroke-width="3"/>
-              <!-- Neckerchief -->
-              <path d="M44 114 L61 132 L78 114 Z" fill="#3b82f6"/>
-              <!-- Coat Buttons -->
-              <circle cx="52" cy="148" r="3.5" fill="#334155"/>
-              <circle cx="70" cy="148" r="3.5" fill="#334155"/>
-              <circle cx="52" cy="170" r="3.5" fill="#334155"/>
-              <circle cx="70" cy="170" r="3.5" fill="#334155"/>
-              <!-- Wooden Spoon -->
-              <line x1="102" y1="158" x2="122" y2="112" stroke="#b45309" stroke-width="6" stroke-linecap="round"/>
-              <ellipse cx="125" cy="104" rx="9" ry="13" transform="rotate(22 125 104)" fill="#d97706" stroke="#92400e" stroke-width="2.5"/>
-            </g>
-            <!-- Tiny Chef (Little Cook) -->
-            <g transform="translate(206, 108)">
-              <!-- Tiny Chef Hat -->
-              <path d="M18 32 C10 30 8 18 16 14 C20 6 32 4 39 10 C47 5 59 9 60 17 C68 21 65 32 56 32 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2.5"/>
-              <rect x="20" y="30" width="34" height="11" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>
-              <!-- Head -->
-              <circle cx="37" cy="58" r="19" fill="#fed7aa" stroke="#7c2d12" stroke-width="2.5"/>
-              <!-- Eyes & Big Smile -->
-              <circle cx="30" cy="55" r="2.8" fill="#1e293b"/>
-              <circle cx="44" cy="55" r="2.8" fill="#1e293b"/>
-              <path d="M29 64 Q37 72 45 64" stroke="#7c2d12" stroke-width="3" stroke-linecap="round" fill="none"/>
-              <!-- Tiny Coat -->
-              <path d="M14 82 C14 76 24 75 37 75 C50 75 60 76 60 82 L65 136 C65 141 60 144 54 144 L20 144 C14 144 9 141 9 136 Z" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5"/>
-              <!-- Neckerchief -->
-              <path d="M26 76 L37 89 L48 76 Z" fill="#60a5fa"/>
-              <!-- Buttons -->
-              <circle cx="32" cy="102" r="2.5" fill="#334155"/>
-              <circle cx="42" cy="102" r="2.5" fill="#334155"/>
-              <circle cx="32" cy="116" r="2.5" fill="#334155"/>
-              <circle cx="42" cy="116" r="2.5" fill="#334155"/>
-            </g>
-          </svg>
+        <div class="choice-header-row">
+          <span class="switch-badge">Switch 1</span>
+          <span id="resume-pill-0" class="resume-pill hidden"></span>
+        </div>
+        <div class="choice-thumb-wrap">
+          <div class="choice-thumb-frame">
+            <img id="thumb-0" class="choice-thumb" alt="Big Cook, Little Cook video thumbnail" />
+          </div>
         </div>
         <h2 id="title-0" class="choice-title">Big Cook, Little Cook</h2>
       </div>
 
-      <!-- Tile 2: Yellow — The Lion Sleeps Tonight -->
-      <div id="card-1" class="choice-card yellow" role="button" tabindex="0" aria-label="The Lion Sleeps Tonight">
-        <div class="choice-art-wrap">
-          <!-- Custom Inline SVG: Friendly Sleeping Lion under Crescent Moon & Stars -->
-          <svg class="choice-svg" viewBox="0 0 360 280" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <circle cx="180" cy="145" r="122" fill="#713f12" fill-opacity="0.28" />
-            <!-- Crescent Moon -->
-            <path d="M254 38 C236 42 224 58 226 77 C228 96 245 109 264 107 C248 118 224 114 212 97 C200 80 205 56 222 44 C232 37 244 35 254 38 Z" fill="#fde047" stroke="#eab308" stroke-width="2.5"/>
-            <!-- Twinkling Stars -->
-            <polygon points="95,52 99,61 109,62 101,68 103,78 95,73 87,78 89,68 81,62 91,61" fill="#fef08a"/>
-            <polygon points="154,36 157,43 164,44 158,48 160,55 154,51 148,55 150,48 144,44 151,43" fill="#fde047"/>
-            <circle cx="282" cy="86" r="3.5" fill="#fef08a"/>
-            <circle cx="72" cy="102" r="3" fill="#fef08a"/>
-
-            <!-- Sleeping Lion Body -->
-            <ellipse cx="195" cy="196" rx="84" ry="44" fill="#f59e0b" stroke="#92400e" stroke-width="4"/>
-            <!-- Tail with tuft -->
-            <path d="M276 190 Q304 182 298 158" stroke="#d97706" stroke-width="8" stroke-linecap="round" fill="none"/>
-            <ellipse cx="298" cy="150" rx="10" ry="13" fill="#92400e"/>
-
-            <!-- Fluffy Mane -->
-            <g transform="translate(132, 166)">
-              <circle cx="0" cy="-48" r="24" fill="#b45309"/>
-              <circle cx="34" cy="-36" r="24" fill="#b45309"/>
-              <circle cx="48" cy="0" r="24" fill="#b45309"/>
-              <circle cx="34" cy="36" r="24" fill="#b45309"/>
-              <circle cx="0" cy="48" r="24" fill="#b45309"/>
-              <circle cx="-34" cy="36" r="24" fill="#b45309"/>
-              <circle cx="-48" cy="0" r="24" fill="#b45309"/>
-              <circle cx="-34" cy="-36" r="24" fill="#b45309"/>
-              <!-- Ears -->
-              <circle cx="-28" cy="-32" r="12" fill="#f59e0b" stroke="#92400e" stroke-width="3"/>
-              <circle cx="28" cy="-32" r="12" fill="#f59e0b" stroke="#92400e" stroke-width="3"/>
-              <!-- Lion Face -->
-              <circle cx="0" cy="0" r="42" fill="#fbbf24" stroke="#92400e" stroke-width="3.5"/>
-              <!-- Peaceful Closed Eyes -->
-              <path d="M-24 -4 Q-16 4 -8 -4" stroke="#451a03" stroke-width="4" stroke-linecap="round" fill="none"/>
-              <path d="M8 -4 Q16 4 24 -4" stroke="#451a03" stroke-width="4" stroke-linecap="round" fill="none"/>
-              <!-- Nose & Gentle Smile -->
-              <polygon points="-8,8 8,8 0,18" fill="#78350f"/>
-              <path d="M-12 22 Q0 30 12 22" stroke="#78350f" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-              <!-- Rosy Cheeks -->
-              <circle cx="-24" cy="12" r="6" fill="#f97316" fill-opacity="0.35"/>
-              <circle cx="24" cy="12" r="6" fill="#f97316" fill-opacity="0.35"/>
-            </g>
-
-            <!-- Front Paws resting -->
-            <ellipse cx="96" cy="222" rx="22" ry="13" fill="#fbbf24" stroke="#92400e" stroke-width="3.5"/>
-            <ellipse cx="164" cy="226" rx="22" ry="13" fill="#fbbf24" stroke="#92400e" stroke-width="3.5"/>
-          </svg>
+      <!-- Tile 2: Yellow — In The Jungle -->
+      <div id="card-1" class="choice-card yellow" role="button" tabindex="0" aria-label="In The Jungle">
+        <div class="choice-header-row">
+          <span class="switch-badge">Switch 2</span>
+          <span id="resume-pill-1" class="resume-pill hidden"></span>
         </div>
-        <h2 id="title-1" class="choice-title">The Lion Sleeps Tonight</h2>
+        <div class="choice-thumb-wrap">
+          <div class="choice-thumb-frame">
+            <img id="thumb-1" class="choice-thumb" alt="In The Jungle video thumbnail" />
+          </div>
+        </div>
+        <h2 id="title-1" class="choice-title">In The Jungle</h2>
       </div>
     </div>
   </main>
@@ -1129,7 +1117,7 @@
               <span>Control Bar Opacity</span>
               <strong id="opacity-val">42%</strong>
             </label>
-            <input id="input-opacity" type="range" min="20" max="85" step="1" value="42" />
+            <input id="input-opacity" type="range" min="15" max="90" step="1" value="42" />
           </div>
           <div class="form-row">
             <label for="input-autohide">
@@ -1155,6 +1143,9 @@
               Map Switch 2 (Btn <span id="map-idx-1">1</span>)
             </button>
           </div>
+          <button id="btn-reset-mapping" class="btn-mini" type="button" style="align-self: flex-start;">
+            Reset Mapping (Btn 0 / Btn 1)
+          </button>
         </div>
 
         <!-- Switch Behaviour -->
@@ -1165,7 +1156,7 @@
               <span>Switch Cooldown (Anti-Spam)</span>
               <strong id="cooldown-val">2.5s</strong>
             </label>
-            <input id="input-cooldown" type="range" min="0" max="10" step="0.5" value="2.5" />
+            <input id="input-cooldown" type="range" min="0.5" max="10" step="0.5" value="2.5" />
           </div>
           <label class="checkbox-row">
             <input id="input-restart-active" type="checkbox" />
@@ -1249,7 +1240,7 @@
             resume: true
           },
           {
-            title: 'The Lion Sleeps Tonight',
+            title: 'In The Jungle',
             videoId: 'QvsQ9hYKq7c',
             gamepadBtn: 1,
             resume: false
@@ -1376,7 +1367,7 @@
       }
 
       function applyAppearanceTokens() {
-        const alpha = Math.max(0.2, Math.min(0.85, config.uiOpacity / 100));
+        const alpha = Math.max(0.15, Math.min(0.9, config.uiOpacity / 100));
         document.documentElement.style.setProperty('--ui-alpha', alpha.toFixed(2));
       }
 
@@ -1668,11 +1659,46 @@
       /* =======================================================================
          VIEW NAVIGATION & PLAYBACK CONTROL
          ======================================================================= */
+      function setThumbnailWithFallback(imgEl, videoId) {
+        const maxResUrl = `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
+        const hqUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+
+        imgEl.dataset.fallbackTried = '0';
+        imgEl.onerror = function () {
+          if (imgEl.dataset.fallbackTried === '0') {
+            imgEl.dataset.fallbackTried = '1';
+            imgEl.src = hqUrl;
+          }
+        };
+        imgEl.onload = function () {
+          // Older YouTube videos return a 120x90 placeholder for maxresdefault.jpg
+          if (imgEl.dataset.fallbackTried === '0' && imgEl.naturalWidth <= 120) {
+            imgEl.dataset.fallbackTried = '1';
+            imgEl.src = hqUrl;
+          }
+        };
+        imgEl.src = maxResUrl;
+      }
+
       function renderChoiceTitles() {
-        document.getElementById('title-0').textContent = config.choices[0].title;
-        document.getElementById('title-1').textContent = config.choices[1].title;
-        document.getElementById('card-0').setAttribute('aria-label', config.choices[0].title);
-        document.getElementById('card-1').setAttribute('aria-label', config.choices[1].title);
+        [0, 1].forEach((i) => {
+          const choice = config.choices[i];
+          document.getElementById(`title-${i}`).textContent = choice.title;
+          document.getElementById(`card-${i}`).setAttribute('aria-label', choice.title);
+
+          const thumbEl = document.getElementById(`thumb-${i}`);
+          thumbEl.alt = `${choice.title} video thumbnail`;
+          setThumbnailWithFallback(thumbEl, choice.videoId);
+
+          const pillEl = document.getElementById(`resume-pill-${i}`);
+          const savedSec = savedTimestamps[i] || 0;
+          if (choice.resume && savedSec > 5) {
+            pillEl.textContent = `Resume ${formatTime(savedSec)}`;
+            pillEl.classList.remove('hidden');
+          } else {
+            pillEl.classList.add('hidden');
+          }
+        });
       }
 
       function setNativeYtUnlocked(unlocked) {
@@ -1723,6 +1749,7 @@
 
         activeChoiceIndex = null;
         currentView = 'choices';
+        renderChoiceTitles();
         playerErrorOverlay.classList.add('hidden');
         playerScreen.classList.add('hidden');
         staffBar.classList.add('hidden');
@@ -2120,7 +2147,7 @@
          ======================================================================= */
       document.getElementById('btn-start-fullscreen').addEventListener('click', () => startSession(true));
       document.getElementById('btn-start-windowed').addEventListener('click', () => startSession(false));
-
+      document.getElementById('btn-start-settings').addEventListener('click', openSettings);
       document.getElementById('card-0').addEventListener('click', () => triggerSwitch(0));
       document.getElementById('card-1').addEventListener('click', () => triggerSwitch(1));
 
@@ -2166,7 +2193,23 @@
       document.getElementById('btn-reset-pos-0').addEventListener('click', () => {
         savedTimestamps[0] = 0;
         persistTimestamps();
+        renderChoiceTitles();
         showToast('Switch 1 saved position reset to 0:00');
+      });
+      document.getElementById('btn-reset-pos-1').addEventListener('click', () => {
+        savedTimestamps[1] = 0;
+        persistTimestamps();
+        renderChoiceTitles();
+        showToast('Switch 2 saved position reset to 0:00');
+      });
+
+      document.getElementById('btn-reset-mapping').addEventListener('click', () => {
+        config.choices[0].gamepadBtn = 0;
+        config.choices[1].gamepadBtn = 1;
+        document.getElementById('map-idx-0').textContent = '0';
+        document.getElementById('map-idx-1').textContent = '1';
+        saveConfig();
+        showToast('Button mapping reset to Btn 0 / Btn 1');
       });
       document.getElementById('btn-reset-pos-1').addEventListener('click', () => {
         savedTimestamps[1] = 0;
